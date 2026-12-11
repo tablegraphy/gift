@@ -6,23 +6,25 @@ const sb = window.supabase.createClient(CFG.url, CFG.key, { auth:{ persistSessio
 const KINDS = {
   worry:     { name:'고민', status:[['thinking','고민 중'],['decided','정해짐'],['hold','보류']] },
   memo:      { name:'생각' },
-  minutes:   { name:'회의록', date:'날짜', meta:[['type','누구와',['클로드와','사람 만남','혼자']],['with','함께한 사람'],['place','장소']], hint:'나눈 이야기와 정한 것' },
-  essay:     { name:'에세이', date:'날짜', status:[['idea','글감'],['draft','쓰는 중'],['published','올림']], meta:[['channel','올린 곳'],['link','올린 주소']], hint:'그날 있었던 일부터' },
-  podcast:   { name:'팟캐스트', date:'날짜', status:[['idea','아이디어'],['planned','섭외·기획'],['recorded','녹음함'],['published','공개']], meta:[['guest','이야기 나눌 사람'],['link','공개 주소'],['audio','녹음 파일 위치']], hint:'나누고 싶은 이야기, 순서, 들은 말' },
-  interview: { name:'인터뷰', date:'날짜', status:[['want','만나고 싶음'],['contacted','연락함'],['done','만남'],['published','소개함']], meta:[['who','사람'],['brand','브랜드·가게'],['link','관련 주소']], hint:'물어볼 것\n\n들은 이야기' },
+  minutes:   { name:'회의록', date:'날짜', meta:[['type','누구와',['클로드와','사람 만남','혼자']],['with','함께한 사람'],['place','장소'],['label','달력·연대기에 짧게 적을 말 (비우면 제목)']], hint:'나눈 이야기와 정한 것' },
+  essay:     { name:'에세이', date:'날짜', status:[['idea','글감'],['draft','쓰는 중'],['published','올림']], meta:[['channel','올린 곳'],['link','올린 주소'],['label','달력·연대기에 짧게 적을 말 (비우면 제목)']], hint:'그날 있었던 일부터' },
+  podcast:   { name:'팟캐스트', date:'날짜', status:[['idea','아이디어'],['planned','섭외·기획'],['recorded','녹음함'],['published','공개']], meta:[['guest','이야기 나눌 사람'],['link','공개 주소'],['audio','녹음 파일 위치'],['label','달력·연대기에 짧게 적을 말 (비우면 제목)']], hint:'나누고 싶은 이야기, 순서, 들은 말' },
+  interview: { name:'인터뷰', date:'날짜', status:[['want','만나고 싶음'],['contacted','연락함'],['done','만남'],['published','소개함']], meta:[['who','사람'],['brand','브랜드·가게'],['link','관련 주소'],['label','달력·연대기에 짧게 적을 말 (비우면 제목)']], hint:'물어볼 것\n\n들은 이야기' },
   ref:       { name:'참고', meta:[['link','주소']] },
-  log:       { name:'한 일', date:'날짜' },
+  log:       { name:'한 일', date:'날짜', meta:[['label','달력·연대기에 짧게 적을 말 (비우면 제목)']] },
   step:      { name:'걸어온 길' },
   doc:       { name:'한 줄' },
   slide:     { name:'발표 장표', meta:[['layout','모양',[['cover','표지'],['text','글'],['steps','순서'],['cols','세 칸']]]], hint:'순서 모양은 한 줄에 하나, 세 칸 모양은 빈 줄로 나눠요' },
 };
-const MENU = [['home','현황'],['desk','고민 책상'],['minutes','회의록'],['essay','에세이'],['podcast','팟캐스트'],['interview','인터뷰'],['ref','참고'],['slides','소개 발표']];
+const MENU = [['home','현황'],['timeline','연대기'],['desk','고민'],['minutes','회의록'],['essay','에세이'],['podcast','팟캐스트'],['interview','인터뷰'],['ref','참고'],['slides','발표']];
 const FIELDS = ['id','kind','title','body','status','day','meta','parent_id','ord'];
 
 const $ = (id) => document.getElementById(id);
 let ITEMS = new Map();   // id → 항목
 let SEL = null;          // 고민 책상에서 고른 것: 고민 id 또는 'loose'
 let FILTER = '전체';
+let MONTH = null;        // 현황판 달력에서 보고 있는 달 'YYYY-MM' (비어 있으면 이번 달)
+const START = '2026-12-10';   // 이 날부터 '다정한 응원', 그 전은 '시작하기 전'
 
 /* ── 작은 도구 ── */
 function h(tag, attrs, ...kids){
@@ -172,6 +174,10 @@ function openSheet(it){
       } else parts.push(field(label, input));
     }
   }
+  if (['essay','podcast','interview','minutes','log'].includes(it.kind)){
+    const check = (key, label) => h('label', { class:'check' }, h('input', { type:'checkbox', checked:!!it.meta[key], onchange:(e) => setMeta(key, e.target.checked) }), label);
+    parts.push(h('div', { class:'row checks' }, ['minutes','log'].includes(it.kind) && check('wall', '연대기에 걸기'), check('major', '주요한 날로 크게 걸기')));
+  }
   const count = h('span', { class:'state' });
   const countNow = () => { count.textContent = it.kind === 'essay' ? `${[...it.body].length}자` : ''; };
   parts.push(area({ class:'write', value:it.body, placeholder:k.hint || '', 'aria-label':'내용', oninput:(e) => { set('body', e.target.value); countNow(); } }));
@@ -219,21 +225,26 @@ function row(it, { date = true, meta = '' } = {}){
 
 const VIEWS = {
   home(){
-    const doc = live('doc')[0];
-    const worries = live('worry').filter(w => w.status === 'thinking').sort(byOrd);
-    const logs = live('log').sort(byDay).slice(0,6);
-    const sec = (label, ...kids) => h('section', { class:'sec' }, h('h2', {}, label), h('div', {}, kids));
-    let quick = create('memo');
-    const quickState = h('p', { class:'state', role:'status' });
-    const box = area({ class:'quick', placeholder:'적어 두면 고민 책상에 남아요', 'aria-label':'지금 떠오른 생각', oninput:(e) => { if (!quick.updated_at) quick.day = today(); quick.body = e.target.value; touch(quick); },
-      onblur:async () => { if (!quick.body.trim()) return; const done = quick; await flush(done); if (!done._dirty && quick === done && document.activeElement !== box){ quick = create('memo'); box.value = ''; grow(box); quickState.textContent = '고민 책상의 ‘따로 적은 생각’에 남겼어요'; } } });
+    const month = MONTH || today().slice(0,7), [y, m] = month.split('-').map(Number);
+    const move = (d) => { const x = new Date(y, m - 1 + d, 1); MONTH = `${x.getFullYear()}-${pad(x.getMonth()+1)}`; render(); };
     return [
-      head('현황', h('button', { class:'btn primary', onclick:() => addNew('minutes', { meta:{ type:'클로드와' } }) }, `${md(today())} 회의록 쓰기`)),
+      h('div', { class:'month' },
+        h('button', { class:'turn', 'aria-label':'지난달', onclick:() => move(-1) }, '‹'),
+        h('h1', {}, `${m}월`),
+        h('button', { class:'turn', 'aria-label':'다음 달', onclick:() => move(1) }, '›'),
+        h('span', {}, `${y} 다정한 응원`),
+        MONTH && MONTH !== today().slice(0,7) && h('button', { class:'btn', onclick:() => { MONTH = null; render(); } }, '이번 달로')),
+      h('div', { class:'board' }, calendar(y, m), h('div', { class:'col' }, stock(), worryBox(), memoBox())),
+    ];
+  },
+
+  timeline(){
+    const doc = live('doc')[0], steps = live('step').sort(byOrd);
+    return [
+      head('연대기', h('button', { class:'btn primary', onclick:() => addNew('log', { meta:{ wall:true } }) }, '연대기에 더하기')),
+      wall(),
       doc && h('button', { class:'lead', onclick:() => openSheet(doc) }, doc.body),
-      sec('걸어온 길', h('ul', { class:'list' }, live('step').sort(byOrd).map(s => h('li', {}, h('button', { class:'step', onclick:() => openSheet(s) }, h('b', {}, s.title), h('span', {}, s.body)))))),
-      sec('붙잡고 있는 고민', h('ul', { class:'list' }, worries.map(w => h('li', {}, h('button', { class:'item nodate', onclick:() => { SEL = w.id; location.hash = 'desk'; } }, nameOf(w)))))),
-      sec('지금 떠오른 생각', box, quickState),
-      sec('한 일', h('ul', { class:'list' }, logs.map(l => row(l))), h('button', { class:'btn more', onclick:() => addNew('log') }, `${md(today())} 한 일 적기`)),
+      steps.length > 0 && h('section', { class:'sec' }, h('h2', {}, '걸어온 길'), h('div', {}, h('ul', { class:'list' }, steps.map(x => h('li', {}, h('button', { class:'step', onclick:() => openSheet(x) }, h('b', {}, x.title), h('span', {}, x.body)))))))
     ];
   },
 
@@ -328,11 +339,106 @@ const VIEWS = {
 
   search(){
     const q = $('q').value.trim().toLowerCase();
-    const hits = [...ITEMS.values()].filter(i => !i.trashed_at && (i.title + '\n' + i.body + '\n' + Object.values(i.meta).join(' ')).toLowerCase().includes(q)).sort(byDay);
+    const hits = [...ITEMS.values()].filter(i => !i.trashed_at && (i.title + '\n' + i.body + '\n' + Object.values(i.meta).filter(v => typeof v === 'string').join(' ')).toLowerCase().includes(q)).sort(byDay);
     return [ head(`「${$('q').value.trim()}」 찾은 것 ${hits.length}개`),
       h('ul', { class:'list' }, hits.map(it => row(it, { meta:KINDS[it.kind].name }))) ];
   },
 };
+
+/* ── 현황판 부품 ── */
+const short = (it) => (it.meta.label || '').trim() || nameOf(it);
+const DAYKINDS = ['log','essay','podcast','interview','minutes'];
+const dayItems = (day) => DAYKINDS.flatMap(k => live(k).filter(i => i.day === day).sort(byOrd));
+const HOLIDAYS = ['01-01','03-01','05-05','06-06','08-15','10-03','10-09','12-25'];
+function calendar(y, m){
+  const lead = new Date(y, m - 1, 1).getDay(), last = new Date(y, m, 0).getDate();
+  const cells = [...Array(lead).fill(0), ...Array.from({ length:last }, (_, i) => i + 1)];
+  while (cells.length % 7) cells.push(0);
+  return h('div', { class:'cal', style:`grid-template-rows:auto repeat(${cells.length / 7},minmax(0,1fr))` },
+    [...'일월화수목금토'].map((d, i) => h('div', { class:'dow' + (i ? '' : ' sun') }, d)),
+    cells.map((d, i) => {
+      if (!d) return h('div', { class:'cell blank' });
+      const day = `${y}-${pad(m)}-${pad(d)}`, list = dayItems(day);
+      const cls = 'cell' + (i % 7 === 0 || HOLIDAYS.includes(day.slice(5)) ? ' sun' : '') + (day === today() ? ' today' : '') + (list.length ? ' has' : '');
+      return h('button', { class:cls, 'data-day':day, 'aria-label':`${md(day)} 기록 ${list.length}개`, onclick:() => openDay(day) },
+        h('b', {}, String(d)), list.slice(0, 4).map(it => h('i', {}, short(it))), list.length > 4 && h('i', { class:'rest' }, `외 ${list.length - 4}개`));
+    }));
+}
+const COLS = { essay:[['idea'],['draft'],['published']], podcast:[['idea','planned'],['recorded'],['published']], interview:[['want','contacted'],['done'],['published']] };
+function stock(){
+  return h('section', { class:'box' }, h('h2', {}, '쌓이는 것'), h('table', { class:'stock' },
+    h('thead', {}, h('tr', {}, ['', '모으는 중', '쓰는 중', '내놓음'].map(t => h('th', {}, t)))),
+    h('tbody', {}, Object.entries(COLS).map(([kind, groups]) => h('tr', {},
+      h('th', {}, h('a', { href:'#' + kind }, KINDS[kind].name)),
+      groups.map(g => { const n = live(kind).filter(i => g.includes(i.status)).length; return h('td', {}, n ? h('a', { href:'#' + kind }, String(n)) : ''); }))))));
+}
+function worryBox(){
+  const list = live('worry').filter(w => w.status !== 'decided').sort((a,b) => (a.status === 'hold') - (b.status === 'hold') || byOrd(a,b));
+  return h('section', { class:'box' },
+    h('h2', {}, '붙잡고 있는 고민', h('small', {}, '○ 고민 중  → 보류')),
+    h('ul', { class:'worries' }, list.map(w => {
+      const picks = h('div', { class:'seg picker', hidden:true }, KINDS.worry.status.map(([v,l]) => h('button', { type:'button', 'aria-pressed':String(w.status === v),
+        onclick:async () => { w.status = v; touch(w); await flush(w); render(); } }, l)));
+      return h('li', {}, h('div', { class:'line' },
+        h('button', { class:'mark', 'aria-label':`${nameOf(w)} 상태 고르기`, 'aria-expanded':'false', onclick:(e) => { picks.hidden = !picks.hidden; e.currentTarget.setAttribute('aria-expanded', String(!picks.hidden)); } }, w.status === 'hold' ? '→' : '○'),
+        h('button', { class:'name', onclick:() => { SEL = w.id; location.hash = 'desk'; } }, nameOf(w))), picks);
+    })),
+    h('button', { class:'btn more', onclick:() => addNew('worry') }, '새 고민'));
+}
+function memoBox(){
+  const mine = live('memo').find(x => !x.parent_id && x.meta.daily && x.day === today());
+  let memo = mine || create('memo', { meta:{ daily:true } });
+  const box = h('textarea', { class:'ruled', value:memo.body, placeholder:'여기에 바로 적어요', 'aria-label':`${md(today())} 메모`,
+    oninput:(e) => {
+      if (memo.day !== today()){ flush(memo); memo = create('memo', { meta:{ daily:true } }); }
+      memo.body = e.target.value; touch(memo);
+    }, onblur:() => flush(memo) });
+  return h('section', { class:'box memo' }, h('h2', {}, `${md(today())} 메모`, h('small', { class:'state', role:'status' })), box);
+}
+function openDay(day){
+  if (OPEN) flush(OPEN);
+  OPEN = null;
+  const sheet = $('sheet'), list = dayItems(day), memos = live('memo').filter(x => x.day === day && x.body.trim());
+  sheet.replaceChildren(
+    h('header', {}, h('div', { class:'row' }, h('button', { class:'btn', onclick:closeSheet }, '닫기'), h('b', {}, md(day)))),
+    h('div', { class:'body' },
+      list.length ? h('ul', { class:'list' }, list.map(it => row(it, { date:false, meta:KINDS[it.kind].name }))) : h('p', { class:'muted' }, '적은 것이 아직 없어요.'),
+      memos.map(x => h('button', { class:'old', onclick:() => openSheet(x) }, x.body)),
+      h('div', { class:'row' },
+        h('button', { class:'btn primary', onclick:() => addNew('log', { day }) }, `${md(day)} 한 일 적기`),
+        h('button', { class:'btn', onclick:() => addNew('minutes', { day, meta:{ type:'클로드와' } }) }, `${md(day)} 회의록 쓰기`))));
+  sheet.hidden = false;
+}
+
+/* ── 연대기: 전시장 벽 ── */
+const onWall = (it) => !it.trashed_at && !!it.day && (['essay','podcast','interview'].includes(it.kind) || (['minutes','log'].includes(it.kind) && !!(it.meta.wall || it.meta.major)));
+function wall(){
+  const items = [...ITEMS.values()].filter(onWall).sort((a,b) => a.day.localeCompare(b.day) || byOrd(a,b));
+  if (!items.length) return h('p', { class:'empty' }, '연대기에 걸린 날이 아직 없어요.');
+  // 같은 쪽에 걸린 글끼리는 겹치지 않게 옆으로 민다. 벽은 필요한 만큼 길어진다.
+  const right = { up:0, down:0 }, years = [], eras = {}, out = [];
+  let x = 24, year = '', majors = 0;
+  for (const it of items){
+    const major = !!it.meta.major, y = it.day.slice(0,4), w = major ? 196 : 142;
+    const min = Math.max(24, out.length ? x + 72 : 0, y !== year && years.length ? years.at(-1).x + 180 : 0);
+    const at = (s) => Math.max(min, right[s]);
+    const side = major || at('up') < at('down') ? 'up' : 'down';
+    x = at(side); right[side] = x + w + 16;
+    if (y !== year){ year = y; years.push({ y, x }); }
+    const stem = major ? [96, 180, 56][majors++ % 3] : side === 'up' ? 22 : 40;
+    const era = it.day < START ? 'before' : 'after';
+    eras[era] = { from:eras[era]?.from ?? x, to:x + w };
+    out.push(h('button', { class:`ev ${side}${major ? ' major' : ''}`, style:`left:${x}px;width:${w}px;--stem:${stem}px`, onclick:() => openSheet(it) },
+      h('time', {}, `${+it.day.slice(5,7)}월 ${+it.day.slice(8,10)}일`), h('span', {}, short(it))));
+  }
+  const width = Math.max(right.up, right.down) + 48;
+  const band = (e, name, note) => e && h('div', { class:'era', style:`left:${e.from}px;width:${Math.max(e.to - e.from, 190)}px` }, h('b', {}, name), h('small', {}, note));
+  return h('div', { class:'wallwrap' }, h('div', { class:'wall', style:`width:${width + (eras.after ? 40 : 0)}px` },
+    years.map(v => [h('div', { class:'year', style:`left:${v.x}px` }, v.y), h('i', { class:'tick', style:`left:${v.x}px` })]),
+    h('i', { class:'axis' }), out,
+    band(eras.before, '시작하기 전', '이미 써 두었던 선물과 응원 이야기'),
+    band(eras.after, '다정한 응원', '2026년 12월부터')));
+}
 
 function board(kind, label, emptyText){
   const k = KINDS[kind], all = live(kind);
@@ -399,7 +505,7 @@ function exportAll(){
     for (const it of list){
       const parent = it.parent_id && ITEMS.get(it.parent_id);
       out += `\n### ${nameOf(it)}\n`;
-      const info = [it.day, statusLabel(it), parent && `고민: ${nameOf(parent)}`, ...Object.entries(it.meta).filter(([k,v]) => v && k !== 'layout').map(([k,v]) => v)].filter(Boolean);
+      const info = [it.day, statusLabel(it), parent && `고민: ${nameOf(parent)}`, ...Object.entries(it.meta).filter(([k,v]) => typeof v === 'string' && v && k !== 'layout').map(([k,v]) => v)].filter(Boolean);
       if (info.length) out += `${info.join(', ')}\n\n`;
       out += `${it.body}\n`;
     }
@@ -453,13 +559,13 @@ $('pwForm').addEventListener('submit', async (e) => {
   $('pwForm').reset(); $('pwDialog').close(); toast('비밀번호를 바꿨어요.');
 });
 $('q').addEventListener('input', () => { if (!$('q').value.trim()){ render(); return; } $('main').replaceChildren(...VIEWS.search()); });
-window.addEventListener('hashchange', () => { $('q').value = ''; if (OPEN) closeSheet(); else render(); window.scrollTo(0,0); });
+window.addEventListener('hashchange', () => { $('q').value = ''; if (!$('sheet').hidden) closeSheet(); else render(); window.scrollTo(0,0); });
 document.addEventListener('keydown', (e) => {
   if (SHOW){
     if (['ArrowRight','PageDown'].includes(e.key) || ([' ','Enter'].includes(e.key) && e.target.tagName !== 'BUTTON')){ e.preventDefault(); step(1); }
     else if (['ArrowLeft','PageUp'].includes(e.key)) step(-1);
     else if (e.key === 'Escape') endShow();
-  } else if (e.key === 'Escape' && OPEN && !$('ask').open && !$('pwDialog').open) closeSheet();
+  } else if (e.key === 'Escape' && !$('sheet').hidden && !$('ask').open && !$('pwDialog').open) closeSheet();
 });
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && SHOW) endShow(); });
 window.addEventListener('beforeunload', (e) => { if (pending()){ e.preventDefault(); e.returnValue = ''; } });
