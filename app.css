@@ -76,39 +76,38 @@ h1.title{font-size:28px;font-weight:700;letter-spacing:-.03em;line-height:1.2}
 .seg button{color:var(--dim);border-bottom:1px solid transparent;padding:2px 0}
 .seg button[aria-pressed=true]{color:var(--fg);border-bottom:1px solid var(--fg)}
 
-/* 첫 화면: 달력과 오른쪽 칸 */
-.month{display:flex;align-items:baseline;gap:6px 6px;flex-wrap:wrap;margin:22px 0 14px}
-.month h1{font-size:44px;font-weight:700;line-height:1;letter-spacing:-.03em;min-width:2.1em;text-align:center}
-.month>span{margin-left:10px;color:var(--dim);font-size:16px;font-weight:500;margin-right:14px}
-.turn{font-size:26px;line-height:1;width:38px;height:38px;display:grid;place-items:center;text-align:center;border:1px solid var(--line)}
+/* 첫 화면: 왼쪽 작은 달력과 메모, 오른쪽 표와 고민 */
+.board{display:grid;grid-template-columns:minmax(300px,360px) minmax(0,1fr);gap:36px;margin-top:24px}
+.side,.col{display:flex;flex-direction:column;gap:22px;min-width:0}
+.month{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.month h1{font-size:28px;font-weight:700;line-height:1;letter-spacing:-.03em;min-width:2.4em;text-align:center}
+.month>span{margin-left:6px;color:var(--dim);font-size:14px;font-weight:500;margin-right:8px}
+.turn{font-size:20px;line-height:1;width:32px;height:32px;display:grid;place-items:center;text-align:center;border:1px solid var(--line)}
 .turn:hover{background:var(--hi)}
-.board{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:28px;height:max(560px,calc(100vh - 200px))}
-.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--rule);border-left:1px solid var(--grid);min-height:0}
-.dow{font-size:12.5px;font-weight:600;padding:3px 6px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:46px;grid-template-rows:auto;border-top:1px solid var(--rule);border-left:1px solid var(--grid)}
+.dow{font-size:12.5px;font-weight:600;padding:3px 0;text-align:center}
 .dow.sun,.cell.sun b{color:var(--red)}
-.cell{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;text-align:left;padding:3px 6px;border-right:1px solid var(--grid);border-bottom:1px solid var(--grid);overflow:hidden;min-height:0;line-height:1.5}
+.cell{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:2px 0;border-right:1px solid var(--grid);border-bottom:1px solid var(--grid);line-height:1.5}
 .cell.blank{background:none}
 button.cell:hover{background:var(--hi)}
 .cell.today{background:var(--today)}
-.cell b{display:block;font-size:15px;font-weight:600}
-.cell i{display:block;font-style:normal;font-size:12.5px;color:var(--blue);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cell i.rest{color:var(--dim)}
-.col{display:flex;flex-direction:column;gap:20px;min-width:0;min-height:0}
+.cell b{font-size:14px;font-weight:600}
+.cell.has::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--blue);margin-top:1px}
 .box h2{display:flex;justify-content:space-between;align-items:baseline;font-size:16px;font-weight:700;border-bottom:1.5px solid var(--rule);padding-bottom:3px}
 .box h2 small{font-size:12px;font-weight:400;color:var(--dim)}
 .stock{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:6px}
-.stock th,.stock td{border:1px solid var(--grid);height:34px;text-align:center;font-weight:400}
+.stock th,.stock td{border:1px solid var(--grid);height:44px;text-align:center;font-weight:400}
 .stock thead th{font-size:12.5px;font-weight:600}
 .stock tbody th{font-weight:600}
 .stock td a{font-size:18px;font-weight:600;display:block}
 .worries{list-style:none}
 .worries li{border-bottom:1px solid var(--line)}
-.worries .line{display:flex;align-items:center;min-height:34px}
+.worries .line{display:flex;align-items:center;min-height:42px}
 .mark{width:34px;align-self:stretch;color:var(--rule);font-size:15px;text-align:left;padding-left:2px}
 .name{flex:1;text-align:left;padding:3px 0}
 .picker{padding:0 0 7px 34px}
 .box .more{margin-top:8px}
-.memo{flex:1;display:flex;flex-direction:column;min-height:170px}
+.memo{flex:1;display:flex;flex-direction:column;min-height:250px}
 .ruled{flex:1;width:100%;line-height:31px;background:repeating-linear-gradient(transparent 0 30px,var(--line) 30px 31px);padding:0;overflow:auto}
 
 /* 연대기: 전시장 벽 */
@@ -203,13 +202,11 @@ dialog::backdrop{background:rgba(0,0,0,.3)}
 @media (max-width:760px){
   .menu{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}
   .menu a{white-space:nowrap;padding:8px 14px}
-  .month h1{font-size:36px}
-  .board{display:flex;flex-direction:column;height:auto;gap:26px}
-  .col{order:-1}
-  .cal{grid-template-rows:none!important}
-  .cell{min-height:60px}
-  .cell i{display:none}
-  .cell.has::after{content:"";display:block;width:6px;height:6px;border-radius:50%;background:var(--blue);margin-top:2px}
+  .board{display:flex;flex-direction:column;gap:26px}
+  .side,.col{display:contents}
+  .stocks{order:1}.worry{order:2}.memo{order:3}.calbox{order:4}
+  .turn{width:40px;height:40px}
+  .cal{grid-auto-rows:54px}
   .ruled{min-height:186px}
   .wall{height:660px}
   .menu{width:100%;gap:2px 18px}

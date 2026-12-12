@@ -227,15 +227,16 @@ const VIEWS = {
   home(){
     const month = MONTH || today().slice(0,7), [y, m] = month.split('-').map(Number);
     const move = (d) => { const x = new Date(y, m - 1 + d, 1); MONTH = `${x.getFullYear()}-${pad(x.getMonth()+1)}`; render(); };
-    return [
-      h('div', { class:'month' },
+    const header = h('div', { class:'month' },
         h('button', { class:'turn', 'aria-label':'지난달', onclick:() => move(-1) }, '‹'),
         h('h1', {}, `${m}월`),
         h('button', { class:'turn', 'aria-label':'다음 달', onclick:() => move(1) }, '›'),
         h('span', {}, `${y} 다정한 응원`),
-        MONTH && MONTH !== today().slice(0,7) && h('button', { class:'btn', onclick:() => { MONTH = null; render(); } }, '이번 달로')),
-      h('div', { class:'board' }, calendar(y, m), h('div', { class:'col' }, stock(), worryBox(), memoBox())),
-    ];
+        MONTH && MONTH !== today().slice(0,7) && h('button', { class:'btn', onclick:() => { MONTH = null; render(); } }, '이번 달로'));
+    // 왼쪽은 작은 달력과 오늘 메모, 오른쪽은 쌓이는 것과 고민
+    return [ h('div', { class:'board' },
+      h('div', { class:'side' }, h('div', { class:'calbox' }, header, calendar(y, m)), memoBox()),
+      h('div', { class:'col' }, stock(), worryBox())) ];
   },
 
   timeline(){
@@ -354,19 +355,19 @@ function calendar(y, m){
   const lead = new Date(y, m - 1, 1).getDay(), last = new Date(y, m, 0).getDate();
   const cells = [...Array(lead).fill(0), ...Array.from({ length:last }, (_, i) => i + 1)];
   while (cells.length % 7) cells.push(0);
-  return h('div', { class:'cal', style:`grid-template-rows:auto repeat(${cells.length / 7},minmax(0,1fr))` },
+  return h('div', { class:'cal' },
     [...'일월화수목금토'].map((d, i) => h('div', { class:'dow' + (i ? '' : ' sun') }, d)),
     cells.map((d, i) => {
       if (!d) return h('div', { class:'cell blank' });
       const day = `${y}-${pad(m)}-${pad(d)}`, list = dayItems(day);
       const cls = 'cell' + (i % 7 === 0 || HOLIDAYS.includes(day.slice(5)) ? ' sun' : '') + (day === today() ? ' today' : '') + (list.length ? ' has' : '');
       return h('button', { class:cls, 'data-day':day, 'aria-label':`${md(day)} 기록 ${list.length}개`, onclick:() => openDay(day) },
-        h('b', {}, String(d)), list.slice(0, 4).map(it => h('i', {}, short(it))), list.length > 4 && h('i', { class:'rest' }, `외 ${list.length - 4}개`));
+        h('b', {}, String(d)));   // 기록이 있는 날은 점만 찍고, 누르면 내용이 보인다
     }));
 }
 const COLS = { essay:[['idea'],['draft'],['published']], podcast:[['idea','planned'],['recorded'],['published']], interview:[['want','contacted'],['done'],['published']] };
 function stock(){
-  return h('section', { class:'box' }, h('h2', {}, '쌓이는 것'), h('table', { class:'stock' },
+  return h('section', { class:'box stocks' }, h('h2', {}, '쌓이는 것'), h('table', { class:'stock' },
     h('thead', {}, h('tr', {}, ['', '모으는 중', '쓰는 중', '내놓음'].map(t => h('th', {}, t)))),
     h('tbody', {}, Object.entries(COLS).map(([kind, groups]) => h('tr', {},
       h('th', {}, h('a', { href:'#' + kind }, KINDS[kind].name)),
@@ -374,7 +375,7 @@ function stock(){
 }
 function worryBox(){
   const list = live('worry').filter(w => w.status !== 'decided').sort((a,b) => (a.status === 'hold') - (b.status === 'hold') || byOrd(a,b));
-  return h('section', { class:'box' },
+  return h('section', { class:'box worry' },
     h('h2', {}, '붙잡고 있는 고민', h('small', {}, '○ 고민 중  → 보류')),
     h('ul', { class:'worries' }, list.map(w => {
       const picks = h('div', { class:'seg picker', hidden:true }, KINDS.worry.status.map(([v,l]) => h('button', { type:'button', 'aria-pressed':String(w.status === v),
