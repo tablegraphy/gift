@@ -204,7 +204,7 @@ dialog::backdrop{background:rgba(0,0,0,.3)}
   .menu a{white-space:nowrap;padding:8px 14px}
   .board{display:flex;flex-direction:column;gap:26px}
   .side,.col{display:contents}
-  .stocks{order:1}.worry{order:2}.memo{order:3}.calbox{order:4}
+  .stocks{display:none}.memo{order:1}.worry{order:2}.calbox{order:3}
   .turn{width:40px;height:40px}
   .cal{grid-auto-rows:54px}
   .ruled{min-height:186px}
