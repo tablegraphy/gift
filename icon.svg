@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#c6b095"/>
-  <g fill="none" stroke="#fff" stroke-width="28" stroke-linejoin="round" stroke-linecap="round">
+  <rect width="512" height="512" fill="#f3f4f3"/>
+  <g fill="none" stroke="#dfbd2d" stroke-width="28" stroke-linejoin="round" stroke-linecap="round">
     <path d="M256 176C206 178 164 162 166 130C169 94 220 92 240 126C250 143 255 161 256 176Z"/>
     <path d="M256 176C306 178 348 162 346 130C343 94 292 92 272 126C262 143 257 161 256 176Z"/>
   </g>
-  <g fill="#fff">
+  <g fill="#3f3f3f">
     <rect x="96" y="188" width="320" height="72" rx="16"/>
     <rect x="118" y="276" width="276" height="140" rx="16"/>
   </g>
-  <rect x="239" y="188" width="34" height="228" fill="#c6b095"/>
+  <rect x="239" y="188" width="34" height="228" fill="#dfbd2d"/>
 </svg>
