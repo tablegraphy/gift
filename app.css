@@ -49,6 +49,7 @@ time{font-size:12.5px}
 .menu a:first-child{border-left:1px solid var(--rule)}
 .menu a:hover{text-decoration:none;background:var(--hi)}
 .menu a[aria-current]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.menubtn,.menu .extra,.menu hr{display:none}
 .sub{display:flex;justify-content:flex-end;align-items:baseline;gap:4px 18px;flex-wrap:wrap;margin-top:6px;font-size:12.5px;color:var(--dim)}
 .sub input{width:150px;margin-right:auto}
 .head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin:34px 0 26px}
@@ -200,8 +201,18 @@ dialog::backdrop{background:rgba(0,0,0,.3)}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:7px 16px;z-index:60;max-width:92vw}
 
 @media (max-width:760px){
-  .menu{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}
-  .menu a{white-space:nowrap;padding:8px 14px}
+  /* 메뉴는 오른쪽 버튼 하나 */
+  .top{flex-wrap:nowrap;align-items:center;position:relative}
+  .top.open::before{content:"";position:fixed;inset:0;z-index:14;cursor:pointer}   /* 바깥을 누르면 메뉴만 닫힌다 */
+  .menubtn{position:relative;z-index:16;display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid var(--rule);font-size:15px;font-weight:600}
+  .menu{display:none;position:absolute;top:100%;right:0;width:200px;max-height:calc(100vh - 90px);max-height:calc(100dvh - 90px);overflow-y:auto;overscroll-behavior:contain;background:var(--bg);border:1px solid var(--rule);box-shadow:0 8px 24px rgba(0,0,0,.14);z-index:15;padding:4px 0}
+  .top.open .menu{display:flex;flex-direction:column;flex-wrap:nowrap}
+  .menu a,.menu a:first-child{border:0;padding:9px 16px;font-size:15px}
+  .menu a[aria-current]{background:var(--hi);color:var(--fg);font-weight:700}
+  .menu .extra{display:block;text-align:left;padding:8px 16px;font-size:13px;color:var(--dim)}
+  .menu hr{display:block;border:0;border-top:1px solid var(--line);margin:4px 0}
+  .sub a,.sub button{display:none}
+  .sub input{width:100%;margin:0}
   .board{display:flex;flex-direction:column;gap:26px}
   .side,.col{display:contents}
   .stocks{display:none}.memo{order:1}.worry{order:2}.calbox{order:3}
@@ -209,8 +220,6 @@ dialog::backdrop{background:rgba(0,0,0,.3)}
   .cal{grid-auto-rows:54px}
   .ruled{min-height:186px}
   .wall{height:660px}
-  .menu{width:100%;gap:2px 18px}
-  .menu a{padding:7px 0}
   .btn,.seg button{min-height:40px;display:inline-flex;align-items:center}
   input,textarea,select{font-size:16px}
   .head{margin:34px 0 22px}

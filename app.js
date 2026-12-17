@@ -488,7 +488,10 @@ function endShow(){ SHOW = null; $('show').hidden = true; $('show').replaceChild
 /* ── 틀 ── */
 const route = () => { const r = location.hash.slice(1); return VIEWS[r] ? r : 'home'; };
 function counts(){
-  $('menu').replaceChildren(...MENU.map(([key, label]) => h('a', { href:'#' + key, 'aria-current':route() === key ? 'page' : null }, label)));
+  const extra = (text, id) => h('button', { type:'button', class:'extra', onclick:() => $(id).click() }, text);
+  $('menu').replaceChildren(...MENU.map(([key, label]) => h('a', { href:'#' + key, 'aria-current':route() === key ? 'page' : null }, label)),
+    h('hr', {}), h('a', { class:'extra', href:'#trash' }, '휴지통'), extra('전부 내려받기', 'export'), extra('비밀번호 바꾸기', 'pwOpen'), extra('로그아웃', 'logout'));   // 휴대폰에서만 보인다
+  $('menuBtn').textContent = (MENU.find(([key]) => key === route())?.[1] || (route() === 'trash' ? '휴지통' : '메뉴')) + ' ▾';
   document.documentElement.dataset.page = route();
 }
 function render(){
@@ -542,6 +545,12 @@ $('logout').addEventListener('click', async () => {
   await sb.auth.signOut({ scope:'local' }); wipe(); show('login');
 });
 $('export').addEventListener('click', exportAll);
+function menuOpen(on){ document.querySelector('.top').classList.toggle('open', on); $('menuBtn').setAttribute('aria-expanded', String(on)); }
+$('menuBtn').addEventListener('click', () => menuOpen(!document.querySelector('.top').classList.contains('open')));
+$('menu').addEventListener('click', () => menuOpen(false));
+document.addEventListener('click', (e) => { if (!e.target.closest('#menu,#menuBtn')) menuOpen(false); });
+window.addEventListener('hashchange', () => menuOpen(false));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') menuOpen(false); });
 $('pwOpen').addEventListener('click', async () => {
   const { data } = await sb.auth.getSession();
   $('pwForm').reset(); $('pwErr').textContent = '';
